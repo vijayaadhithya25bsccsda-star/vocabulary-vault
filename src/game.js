@@ -564,32 +564,27 @@ function handleOptionClick(selectedOpt, currentWord, btnEl) {
     }
 
     ch.currentIndex += 1;
-    document.getElementById("challenge-matched").textContent = ch.currentIndex;
+    document.getElementById("challenge-matched").textContent = "1";
+    document.getElementById("challenge-total").textContent = "1";
     showFeedback(`Correct! +${bonus} 🪙 — "${currentWord.example}"`, "success");
     updateHUD();
 
-    if (ch.currentIndex >= ch.words.length) {
-      setTimeout(() => {
-        ch.door.unlocked = true;
-        sound.playUnlock();
-        spawnParticles(
-          (ch.door.col + 0.5) * TILE,
-          OFFSET_Y + (ch.door.row + 0.5) * TILE,
-          "#34d399",
-          28
-        );
-        const roomChest = state.chests[ch.door.roomIndex];
-        if (roomChest && !roomChest.collected) {
-          collectChest(roomChest);
-        }
-        closeChallenge();
-      }, 650);
-    } else {
-      setTimeout(() => {
-        document.getElementById("challenge-feedback").classList.add("hidden");
-        renderQuestion();
-      }, 650);
-    }
+    // Each correct vocabulary match unlocks this treasure room & its chest
+    setTimeout(() => {
+      ch.door.unlocked = true;
+      sound.playUnlock();
+      spawnParticles(
+        (ch.door.col + 0.5) * TILE,
+        OFFSET_Y + (ch.door.row + 0.5) * TILE,
+        "#34d399",
+        28
+      );
+      const roomChest = state.chests[ch.door.roomIndex];
+      if (roomChest && !roomChest.collected) {
+        collectChest(roomChest);
+      }
+      closeChallenge();
+    }, 650);
   } else {
     sound.playWrong();
     state.streak = 0;
