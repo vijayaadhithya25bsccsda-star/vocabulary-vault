@@ -56,6 +56,7 @@ const state = {
   codex: [],
   doors: [],
   chests: [],
+  coins: [],
   particles: [],
   keys: {},
   touchDir: null,
@@ -116,6 +117,22 @@ function loadWing(index) {
   state.player.x = 9.5 * TILE;
   state.player.y = 8.5 * TILE;
   state.particles = [];
+
+  // Scatter collectible gold coins in corridors and rooms
+  const coinCoords = [
+    { col: 2, row: 6 }, { col: 5, row: 7 }, { col: 9, row: 6 },
+    { col: 13, row: 7 }, { col: 16, row: 6 },
+    { col: 2, row: 1.5 }, { col: 3.5, row: 2.5 },
+    { col: 8, row: 1.5 }, { col: 10, row: 2.5 },
+    { col: 15, row: 1.5 }, { col: 17, row: 2.5 }
+  ];
+  state.coins = coinCoords.map((c, idx) => ({
+    id: idx,
+    x: (c.col + 0.5) * TILE,
+    y: OFFSET_Y + (c.row + 0.5) * TILE,
+    collected: false
+  }));
+
   updateHUD();
 }
 
@@ -217,6 +234,19 @@ function update(dt) {
     if (p.life <= 0) state.particles.splice(i, 1);
   }
 
+  // Collect nearby gold coins
+  for (const coin of state.coins) {
+    if (coin.collected) continue;
+    if (Math.hypot(pcx - coin.x, pcy - coin.y) < 26) {
+      coin.collected = true;
+      state.gold += 10;
+      sound.playTone(987.77, 0.08, "sine", 0.1, 0);
+      sound.playTone(1318.5, 0.12, "sine", 0.1, 0.06);
+      spawnParticles(coin.x, coin.y, "#f5c542", 10);
+      updateHUD();
+    }
+  }
+
   // Check proximity to doors and chests
   const pcx = state.player.x + state.player.w / 2;
   const pcy = state.player.y + state.player.h / 2;
@@ -268,20 +298,31 @@ function draw() {
       const tile = BASE_MAP[r][c];
 
       if (tile === 1) {
-        ctx.fillStyle = "#1a2236";
+        // Ancient stone masonry wall
+        ctx.fillStyle = "#1c1f2b";
         ctx.fillRect(x, y, TILE, TILE);
-        ctx.strokeStyle = "#25304d";
+        ctx.strokeStyle = "#2b3145";
         ctx.lineWidth = 1;
         ctx.strokeRect(x + 1, y + 1, TILE - 2, TILE - 2);
+        // Brick mortar lines
+        ctx.beginPath();
+        ctx.moveTo(x, y + TILE / 2);
+        ctx.lineTo(x + TILE, y + TILE / 2);
+        ctx.moveTo(x + TILE / 2, y);
+        ctx.lineTo(x + TILE / 2, y + TILE / 2);
+        ctx.strokeStyle = "rgba(0, 0, 0, 0.35)";
+        ctx.stroke();
       } else if (tile === 2) {
-        ctx.fillStyle = "#141d30";
+        // Mysterious treasure room floor
+        ctx.fillStyle = "#151926";
         ctx.fillRect(x, y, TILE, TILE);
-        ctx.fillStyle = "rgba(245, 197, 66, 0.04)";
-        ctx.fillRect(x + 2, y + 2, TILE - 4, TILE - 4);
+        ctx.fillStyle = "rgba(245, 197, 66, 0.06)";
+        ctx.fillRect(x + 4, y + 4, TILE - 8, TILE - 8);
       } else {
-        ctx.fillStyle = "#0e1422";
+        // Ancient corridor flagstones
+        ctx.fillStyle = "#0d1019";
         ctx.fillRect(x, y, TILE, TILE);
-        ctx.strokeStyle = "rgba(255,255,255,0.02)";
+        ctx.strokeStyle = "rgba(255,255,255,0.03)";
         ctx.strokeRect(x, y, TILE, TILE);
       }
     }
@@ -307,7 +348,24 @@ function draw() {
     ctx.fill();
   }
 
-  // Draw Vault Doors
+  // Draw Collectible Gold Coins
+  for (const coin of state.coins) {
+    if (coin.collected) continue;
+    const scaleX = 0.4 + Math.abs(Math.sin(time * 4 + coin.id)) * 0.6;
+    ctx.save();
+    ctx.translate(coin.x, coin.y + Math.sin(time * 3 + coin.id) * 2);
+    ctx.scale(scaleX, 1);
+    ctx.fillStyle = "#f5c542";
+    ctx.beginPath();
+    ctx.arc(0, 0, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#fef08a";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Draw Vault Doors & Keys
   for (const door of state.doors) {
     const dx = door.col * TILE;
     const dy = OFFSET_Y + door.row * TILE;
@@ -331,29 +389,69 @@ function draw() {
       ctx.textAlign = "center";
       ctx.fillText(door.roomName, dx + TILE / 2, dy - 6);
     } else {
-      ctx.fillStyle = "rgba(52, 211, 153, 0.15)";
+      ctx.fillStyle = "rgba(52, 211, 153, 0.12)";
       ctx.fillRect(dx + 4, dy + 4, TILE - 8, TILE - 8);
+      // Floating Golden Key icon above unlocked doorway
+      ctx.font = "14px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("🗝️", dx + TILE / 2, dy - 4 + Math.sin(time * 3) * 2);
     }
   }
 
-  // Draw Treasure Chests
+  // Draw Golden Treasure Chests
   for (const chest of state.chests) {
-    const cx = chest.col * TILE + 8;
+    const cx = chest.col * TILE + 6;
     const cy = OFFSET_Y + chest.row * TILE + 10;
 
     if (!chest.collected) {
-      ctx.fillStyle = "#92400e";
-      ctx.fillRect(cx, cy, 32, 24);
+      // Golden aura
+      const aura = ctx.createRadialGradient(cx + 18, cy + 12, 2, cx + 18, cy + 12, 28);
+      aura.addColorStop(0, "rgba(245, 197, 66, 0.35)");
+      aura.addColorStop(1, "rgba(245, 197, 66, 0)");
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(cx + 18, cy + 12, 28, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Chest body
+      ctx.fillStyle = "#78350f";
+      ctx.fillRect(cx, cy, 36, 24);
       ctx.strokeStyle = "#f5c542";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(cx, cy, 32, 24);
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(cx, cy, 36, 24);
+      // Gold bands & ruby clasp
       ctx.fillStyle = "#f5c542";
-      ctx.fillRect(cx + 12, cy + 8, 8, 8);
+      ctx.fillRect(cx + 8, cy, 4, 24);
+      ctx.fillRect(cx + 24, cy, 4, 24);
+      ctx.fillStyle = "#ef4444";
+      ctx.fillRect(cx + 15, cy + 9, 6, 6);
     } else {
-      ctx.fillStyle = "rgba(245, 197, 66, 0.25)";
-      ctx.fillRect(cx, cy + 8, 32, 16);
+      // Open chest
+      ctx.fillStyle = "#451a03";
+      ctx.fillRect(cx, cy + 8, 36, 16);
+      ctx.strokeStyle = "#b88e24";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(cx, cy + 8, 36, 16);
     }
   }
+
+  // Mysterious Fog of War over locked treasure rooms
+  const roomBounds = [
+    { x: 1 * TILE, y: OFFSET_Y + 1 * TILE, w: 4 * TILE, h: 3 * TILE },
+    { x: 7 * TILE, y: OFFSET_Y + 1 * TILE, w: 5 * TILE, h: 3 * TILE },
+    { x: 14 * TILE, y: OFFSET_Y + 1 * TILE, w: 5 * TILE, h: 3 * TILE }
+  ];
+  state.doors.forEach((door, idx) => {
+    if (!door.unlocked) {
+      const b = roomBounds[idx];
+      ctx.fillStyle = "rgba(6, 7, 12, 0.82)";
+      ctx.fillRect(b.x, b.y, b.w, b.h);
+      ctx.fillStyle = "rgba(245, 197, 66, 0.35)";
+      ctx.font = "bold 13px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("🔒 Sealed Mystery Room", b.x + b.w / 2, b.y + b.h / 2);
+    }
+  });
 
   // Draw Player
   const px = state.player.x;
