@@ -932,6 +932,25 @@ document.getElementById("btn-close-help").addEventListener("click", () => {
   state.paused = false;
 });
 
+function restartGame() {
+  state.score = 0;
+  state.gold = 0;
+  state.streak = 0;
+  state.bestStreak = 0;
+  state.hearts = 3;
+  state.codex = [];
+  state.paused = false;
+  state.started = true;
+  modalChallenge.classList.add("hidden");
+  modalCodex.classList.add("hidden");
+  modalVictory.classList.add("hidden");
+  modalGameOver.classList.add("hidden");
+  modalHelp.classList.add("hidden");
+  loadWing(0);
+}
+
+document.getElementById("btn-restart").addEventListener("click", restartGame);
+
 document.getElementById("btn-mute").addEventListener("click", (e) => {
   const muted = sound.toggleMute();
   e.target.textContent = muted ? "🔇" : "🔊";
