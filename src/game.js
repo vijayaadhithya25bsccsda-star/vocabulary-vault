@@ -49,6 +49,7 @@ const state = {
   started: false,
   paused: false,
   wingIndex: 0,
+  timeLeft: 0,
   hearts: 3,
   score: 0,
   gold: 0,
@@ -77,6 +78,8 @@ const state = {
 };
 
 // DOM Elements
+const hudTimerPill = document.getElementById("hud-timer-pill");
+const hudTimer = document.getElementById("hud-timer");
 const hudHearts = document.getElementById("hud-hearts");
 const hudScore = document.getElementById("hud-score");
 const hudGold = document.getElementById("hud-gold");
@@ -123,6 +126,7 @@ function loadWing(index) {
   state.player.x = 9.5 * TILE;
   state.player.y = 8.5 * TILE;
   state.particles = [];
+  state.timeLeft = index >= 1 ? 90 : 0;
 
   // Scatter collectible gold coins in corridors and rooms
   const coinCoords = [
@@ -149,6 +153,12 @@ function loadWing(index) {
 }
 
 function updateHUD() {
+  if (state.wingIndex >= 1) {
+    hudTimerPill.classList.remove("hidden");
+    hudTimer.textContent = `${Math.ceil(state.timeLeft)}s`;
+  } else {
+    hudTimerPill.classList.add("hidden");
+  }
   hudHearts.textContent = state.hearts;
   hudScore.textContent = state.score;
   hudGold.textContent = state.gold;
@@ -210,6 +220,17 @@ function isSolid(px, py, pw, ph) {
 
 function update(dt) {
   if (!state.started || state.paused) return;
+
+  if (state.wingIndex >= 1 && state.timeLeft > 0) {
+    state.timeLeft -= dt;
+    hudTimer.textContent = `${Math.max(0, Math.ceil(state.timeLeft))}s`;
+    if (state.timeLeft <= 0) {
+      sound.playWrong();
+      alert("Time's up! Restarting this Vault Wing.");
+      loadWing(state.wingIndex);
+      return;
+    }
+  }
 
   // Player movement
   let dx = 0;
