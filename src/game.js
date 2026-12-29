@@ -69,7 +69,8 @@ const state = {
     h: 28,
     speed: 210,
     dir: "down",
-    walkTimer: 0
+    walkTimer: 0,
+    invulnTimer: 0
   },
   activeChallenge: null,
   nearbyTarget: null
@@ -244,23 +245,48 @@ function update(dt) {
     state.player.walkTimer = 0;
   }
 
-  // Update moving obstacles & check player collision
-  const pcxMid = state.player.x + state.player.w / 2;
-  const pcyMid = state.player.y + state.player.h / 2;
+  if (state.player.invulnTimer > 0) {
+    state.player.invulnTimer = Math.max(0, state.player.invulnTimer - dt);
+  }
+
+  // Update moving obstacles & check sprite collision
   for (const obs of state.movingObstacles) {
     obs.x += obs.vx * dt;
     if (obs.x <= obs.minX || obs.x >= obs.maxX) {
       obs.vx *= -1;
       obs.x = Math.max(obs.minX, Math.min(obs.maxX, obs.x));
     }
-    const dist = Math.hypot(pcxMid - obs.x, pcyMid - obs.y);
-    if (dist < obs.r + 12) {
-      // Gentle knockback away from blocker
-      const pushX = pcxMid < obs.x ? -18 : 18;
+
+    // Circle-to-AABB sprite collision detection
+    const closestX = Math.max(state.player.x, Math.min(obs.x, state.player.x + state.player.w));
+    const closestY = Math.max(state.player.y, Math.min(obs.y, state.player.y + state.player.h));
+    const dx = closestX - obs.x;
+    const dy = closestY - obs.y;
+    const distSq = dx * dx + dy * dy;
+
+    if (distSq < obs.r * obs.r && state.player.invulnTimer <= 0) {
+      state.player.invulnTimer = 1.0;
+      state.hearts -= 1;
+      sound.playWrong();
+      spawnParticles(state.player.x + state.player.w / 2, state.player.y + state.player.h / 2, "#ef4444", 14);
+
+      // Push player away along collision normal
+      const dist = Math.sqrt(distSq) || 1;
+      const pushX = (dx / dist) * 24;
+      const pushY = (dy / dist) * 24;
       if (!isSolid(state.player.x + pushX, state.player.y, state.player.w, state.player.h)) {
         state.player.x += pushX;
       }
-      sound.playWrong();
+      if (!isSolid(state.player.x, state.player.y + pushY, state.player.w, state.player.h)) {
+        state.player.y += pushY;
+      }
+
+      if (state.hearts <= 0) {
+        state.hearts = 3;
+        state.player.x = 9.5 * TILE;
+        state.player.y = 8.5 * TILE;
+      }
+      updateHUD();
     }
   }
 
@@ -511,7 +537,10 @@ function draw() {
     ctx.restore();
   }
 
-  // Draw Player
+  // Draw Player (flash during invulnerability)
+  if (state.player.invulnTimer > 0 && Math.floor(state.player.invulnTimer * 10) % 2 === 0) {
+    ctx.globalAlpha = 0.45;
+  }
   const px = state.player.x;
   const py = state.player.y + Math.sin(state.player.walkTimer) * 2;
   const pw = state.player.w;
