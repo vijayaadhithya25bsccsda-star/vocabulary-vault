@@ -2,6 +2,8 @@ class SoundEngine {
   constructor() {
     this.ctx = null;
     this.muted = false;
+    this.musicTimer = null;
+    this.musicStep = 0;
   }
 
   init() {
@@ -18,7 +20,31 @@ class SoundEngine {
 
   toggleMute() {
     this.muted = !this.muted;
+    if (this.muted) {
+      this.stopMusic();
+    } else {
+      this.startMusic();
+    }
     return this.muted;
+  }
+
+  startMusic() {
+    if (this.muted || this.musicTimer) return;
+    this.init();
+    const notes = [220, 261.63, 329.63, 392.0, 329.63, 261.63];
+    this.musicTimer = setInterval(() => {
+      if (this.muted) return;
+      const freq = notes[this.musicStep % notes.length];
+      this.playTone(freq, 0.45, "sine", 0.025, 0);
+      this.musicStep += 1;
+    }, 650);
+  }
+
+  stopMusic() {
+    if (this.musicTimer) {
+      clearInterval(this.musicTimer);
+      this.musicTimer = null;
+    }
   }
 
   playTone(freq, duration = 0.12, type = "sine", volume = 0.12, delay = 0) {
@@ -64,6 +90,13 @@ class SoundEngine {
     this.playTone(587.33, 0.1, "sine", 0.15, 0);
     this.playTone(783.99, 0.1, "sine", 0.15, 0.09);
     this.playTone(1046.5, 0.28, "sine", 0.16, 0.18);
+  }
+
+  playLevelComplete() {
+    this.playTone(523.25, 0.12, "triangle", 0.15, 0);
+    this.playTone(659.25, 0.12, "triangle", 0.15, 0.11);
+    this.playTone(783.99, 0.12, "triangle", 0.15, 0.22);
+    this.playTone(1046.5, 0.35, "triangle", 0.18, 0.33);
   }
 
   playStep() {

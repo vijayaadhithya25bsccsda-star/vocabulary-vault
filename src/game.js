@@ -774,6 +774,7 @@ function collectChest(chest) {
 
 function showWingComplete() {
   state.paused = true;
+  sound.playLevelComplete();
   const isFinal = state.wingIndex >= VAULT_WINGS.length - 1;
   document.getElementById("victory-title").textContent = isFinal
     ? "Grand Master of the Vault!"
@@ -850,6 +851,7 @@ window.addEventListener("keyup", (e) => {
 
 document.getElementById("btn-start-game").addEventListener("click", () => {
   sound.init();
+  sound.startMusic();
   const selectedWing = parseInt(document.getElementById("level-select").value, 10) || 0;
   modalStart.classList.add("hidden");
   state.started = true;
