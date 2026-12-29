@@ -58,6 +58,7 @@ const state = {
   doors: [],
   chests: [],
   coins: [],
+  movingObstacles: [],
   particles: [],
   keys: {},
   touchDir: null,
@@ -136,6 +137,12 @@ function loadWing(index) {
     y: OFFSET_Y + (c.row + 0.5) * TILE,
     collected: false
   }));
+
+  // Moving obstacles / blockers patrolling continuously across the corridor
+  state.movingObstacles = [
+    { x: 3 * TILE, y: OFFSET_Y + 6.5 * TILE, r: 14, vx: 110 + index * 30, minX: 1.5 * TILE, maxX: 18.5 * TILE },
+    { x: 16 * TILE, y: OFFSET_Y + 8.5 * TILE, r: 14, vx: -(125 + index * 30), minX: 1.5 * TILE, maxX: 18.5 * TILE }
+  ];
 
   updateHUD();
 }
@@ -235,6 +242,26 @@ function update(dt) {
     state.player.walkTimer += dt * 10;
   } else {
     state.player.walkTimer = 0;
+  }
+
+  // Update moving obstacles & check player collision
+  const pcxMid = state.player.x + state.player.w / 2;
+  const pcyMid = state.player.y + state.player.h / 2;
+  for (const obs of state.movingObstacles) {
+    obs.x += obs.vx * dt;
+    if (obs.x <= obs.minX || obs.x >= obs.maxX) {
+      obs.vx *= -1;
+      obs.x = Math.max(obs.minX, Math.min(obs.maxX, obs.x));
+    }
+    const dist = Math.hypot(pcxMid - obs.x, pcyMid - obs.y);
+    if (dist < obs.r + 12) {
+      // Gentle knockback away from blocker
+      const pushX = pcxMid < obs.x ? -18 : 18;
+      if (!isSolid(state.player.x + pushX, state.player.y, state.player.w, state.player.h)) {
+        state.player.x += pushX;
+      }
+      sound.playWrong();
+    }
   }
 
   // Update particles
@@ -465,6 +492,24 @@ function draw() {
       ctx.fillText("🔒 Sealed Mystery Room", b.x + b.w / 2, b.y + b.h / 2);
     }
   });
+
+  // Draw Moving Obstacles (Ancient Sentinel Blockers)
+  for (const obs of state.movingObstacles) {
+    ctx.save();
+    ctx.translate(obs.x, obs.y);
+    ctx.rotate(time * 4);
+    ctx.fillStyle = "rgba(248, 113, 113, 0.25)";
+    ctx.beginPath();
+    ctx.arc(0, 0, obs.r + 6, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#ef4444";
+    ctx.fillRect(-obs.r * 0.75, -obs.r * 0.75, obs.r * 1.5, obs.r * 1.5);
+    ctx.strokeStyle = "#fca5a5";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(-obs.r * 0.75, -obs.r * 0.75, obs.r * 1.5, obs.r * 1.5);
+    ctx.restore();
+  }
 
   // Draw Player
   const px = state.player.x;
