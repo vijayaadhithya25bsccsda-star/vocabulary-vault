@@ -80,6 +80,8 @@ const hudScore = document.getElementById("hud-score");
 const hudGold = document.getElementById("hud-gold");
 const hudRooms = document.getElementById("hud-rooms");
 const hudStreak = document.getElementById("hud-streak");
+const hudProgressText = document.getElementById("hud-progress-text");
+const hudProgressFill = document.getElementById("hud-progress-fill");
 const levelBadge = document.getElementById("level-badge");
 const codexCount = document.getElementById("codex-count");
 const interactPrompt = document.getElementById("interact-prompt");
@@ -146,6 +148,10 @@ function updateHUD() {
   hudRooms.textContent = `${unlockedCount} / ${state.chests.length}`;
   hudStreak.textContent = state.streak;
   codexCount.textContent = state.codex.length;
+  const totalWords = 30;
+  const completed = state.codex.length;
+  hudProgressText.textContent = `${completed} / ${totalWords}`;
+  hudProgressFill.style.width = `${Math.min(100, (completed / totalWords) * 100)}%`;
 }
 
 // Spawn celebratory particles
