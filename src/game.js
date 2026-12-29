@@ -50,6 +50,7 @@ const state = {
   paused: false,
   wingIndex: 0,
   hearts: 3,
+  score: 0,
   gold: 0,
   streak: 0,
   bestStreak: 0,
@@ -75,6 +76,7 @@ const state = {
 
 // DOM Elements
 const hudHearts = document.getElementById("hud-hearts");
+const hudScore = document.getElementById("hud-score");
 const hudGold = document.getElementById("hud-gold");
 const hudRooms = document.getElementById("hud-rooms");
 const hudStreak = document.getElementById("hud-streak");
@@ -138,6 +140,7 @@ function loadWing(index) {
 
 function updateHUD() {
   hudHearts.textContent = state.hearts;
+  hudScore.textContent = state.score;
   hudGold.textContent = state.gold;
   const unlockedCount = state.chests.filter((c) => c.collected).length;
   hudRooms.textContent = `${unlockedCount} / ${state.chests.length}`;
@@ -557,7 +560,9 @@ function handleOptionClick(selectedOpt, currentWord, btnEl) {
     state.streak += 1;
     if (state.streak > state.bestStreak) state.bestStreak = state.streak;
     const bonus = 25 + state.streak * 5;
+    const points = 100 + state.streak * 25;
     state.gold += bonus;
+    state.score += points;
 
     if (!state.codex.some((w) => w.word === currentWord.word)) {
       state.codex.push(currentWord);
@@ -645,6 +650,7 @@ function showWingComplete() {
   document.getElementById("victory-desc").textContent = isFinal
     ? "You have unlocked every treasure room across all wings!"
     : "You unlocked every treasure room in this wing. Ready for deeper vaults?";
+  document.getElementById("v-score").textContent = state.score;
   document.getElementById("v-gold").textContent = state.gold;
   document.getElementById("v-words").textContent = state.codex.length;
   document.getElementById("v-streak").textContent = state.bestStreak;
