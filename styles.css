@@ -380,17 +380,33 @@ kbd {
   margin-bottom: 16px;
 }
 
-.match-grid {
-  display: grid;
-  grid-template-columns: 1fr 1.5fr;
-  gap: 14px;
+.word-prompt-box {
+  background: var(--bg-card);
+  border: 2px solid var(--gold-dim);
+  border-radius: 12px;
+  padding: 18px;
+  text-align: center;
   margin-bottom: 16px;
 }
 
-.match-column {
+.prompt-word {
+  font-size: 1.65rem;
+  font-weight: 700;
+  color: var(--gold);
+  margin-bottom: 4px;
+}
+
+.prompt-pos {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.options-list {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  margin-bottom: 16px;
 }
 
 .match-item {

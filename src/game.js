@@ -498,18 +498,15 @@ function draw() {
   ctx.globalAlpha = 1;
 }
 
-// Vocabulary Challenge Logic
+// Vocabulary Challenge Logic (1 word + 4 possible meanings)
 function openChallenge(door) {
   state.paused = true;
   const words = [...door.words];
-  const meanings = [...door.words].sort(() => Math.random() - 0.5);
 
   state.activeChallenge = {
     door,
     words,
-    meanings,
-    selectedWord: null,
-    matchedIds: new Set()
+    currentIndex: 0
   };
 
   document.getElementById("challenge-room-tag").textContent = door.roomName;
@@ -519,74 +516,59 @@ function openChallenge(door) {
   const feedback = document.getElementById("challenge-feedback");
   feedback.classList.add("hidden");
 
-  renderChallengeColumns();
+  renderQuestion();
   modalChallenge.classList.remove("hidden");
 }
 
-function renderChallengeColumns() {
+function renderQuestion() {
   const ch = state.activeChallenge;
-  const wordsCol = document.getElementById("words-column");
-  const meaningsCol = document.getElementById("meanings-column");
-  wordsCol.innerHTML = "";
-  meaningsCol.innerHTML = "";
+  const current = ch.words[ch.currentIndex];
 
-  ch.words.forEach((item) => {
+  document.getElementById("challenge-word").textContent = current.word;
+  document.getElementById("challenge-pos").textContent = current.pos;
+
+  // Gather 3 distractor meanings from the current wing
+  const allWingWords = VAULT_WINGS[state.wingIndex].rooms.flatMap((r) => r.words);
+  const distractors = allWingWords
+    .filter((w) => w.word !== current.word)
+    .sort(() => Math.random() - 0.5)
+    .slice(0, 3);
+
+  const options = [current, ...distractors].sort(() => Math.random() - 0.5);
+
+  const optionsList = document.getElementById("options-list");
+  optionsList.innerHTML = "";
+
+  options.forEach((opt) => {
     const btn = document.createElement("button");
     btn.className = "match-item";
-    if (ch.matchedIds.has(item.word)) {
-      btn.classList.add("matched");
-      btn.disabled = true;
-    } else if (ch.selectedWord === item.word) {
-      btn.classList.add("selected");
-    }
-    btn.innerHTML = `<strong>${item.word}</strong><span class="word-pos">${item.pos}</span>`;
-    btn.addEventListener("click", () => {
-      ch.selectedWord = item.word;
-      renderChallengeColumns();
-    });
-    wordsCol.appendChild(btn);
-  });
-
-  ch.meanings.forEach((item) => {
-    const btn = document.createElement("button");
-    btn.className = "match-item";
-    if (ch.matchedIds.has(item.word)) {
-      btn.classList.add("matched");
-      btn.disabled = true;
-    }
-    btn.textContent = item.meaning;
-    btn.addEventListener("click", () => handleMeaningClick(item, btn));
-    meaningsCol.appendChild(btn);
+    btn.textContent = opt.meaning;
+    btn.addEventListener("click", () => handleOptionClick(opt, current, btn));
+    optionsList.appendChild(btn);
   });
 }
 
-function handleMeaningClick(meaningItem, btnEl) {
+function handleOptionClick(selectedOpt, currentWord, btnEl) {
   const ch = state.activeChallenge;
-  if (!ch.selectedWord) {
-    showFeedback("Select a vocabulary word on the left first!", "info");
-    return;
-  }
 
-  if (ch.selectedWord === meaningItem.word) {
-    // Correct match!
+  if (selectedOpt.word === currentWord.word) {
     sound.playCorrect();
-    ch.matchedIds.add(meaningItem.word);
-    ch.selectedWord = null;
+    btnEl.classList.add("matched");
     state.streak += 1;
     if (state.streak > state.bestStreak) state.bestStreak = state.streak;
     const bonus = 25 + state.streak * 5;
     state.gold += bonus;
 
-    if (!state.codex.some((w) => w.word === meaningItem.word)) {
-      state.codex.push(meaningItem);
+    if (!state.codex.some((w) => w.word === currentWord.word)) {
+      state.codex.push(currentWord);
     }
 
-    document.getElementById("challenge-matched").textContent = ch.matchedIds.size;
-    showFeedback(`Correct! +${bonus} 🪙 — "${meaningItem.example}"`, "success");
+    ch.currentIndex += 1;
+    document.getElementById("challenge-matched").textContent = ch.currentIndex;
+    showFeedback(`Correct! +${bonus} 🪙 — "${currentWord.example}"`, "success");
     updateHUD();
-    renderChallengeColumns();
 
-    if (ch.matchedIds.size === ch.words.length) {
+    if (ch.currentIndex >= ch.words.length) {
       setTimeout(() => {
         ch.door.unlocked = true;
         sound.playUnlock();
@@ -598,25 +580,27 @@ function handleMeaningClick(meaningItem, btnEl) {
         );
         closeChallenge();
       }, 650);
+    } else {
+      setTimeout(() => {
+        document.getElementById("challenge-feedback").classList.add("hidden");
+        renderQuestion();
+      }, 650);
     }
   } else {
-    // Wrong match
     sound.playWrong();
     state.streak = 0;
     state.hearts -= 1;
     btnEl.classList.add("wrong");
     setTimeout(() => btnEl.classList.remove("wrong"), 350);
 
-    const targetWordObj = ch.words.find((w) => w.word === ch.selectedWord);
-    showFeedback(`Not quite! Hint for "${ch.selectedWord}": ${targetWordObj.hint}`, "error");
+    showFeedback(`Not quite! Hint for "${currentWord.word}": ${currentWord.hint}`, "error");
 
     if (state.hearts <= 0) {
       state.hearts = 3;
-      showFeedback("Out of hearts! The seal reset — take your time and try again.", "error");
-      ch.matchedIds.clear();
-      ch.selectedWord = null;
+      ch.currentIndex = 0;
       document.getElementById("challenge-matched").textContent = "0";
-      renderChallengeColumns();
+      showFeedback("Out of hearts! The seal reset — take your time and try again.", "error");
+      renderQuestion();
     }
     updateHUD();
   }
@@ -758,11 +742,11 @@ document.getElementById("btn-hint").addEventListener("click", () => {
     showFeedback("Not enough Gold for a hint!", "error");
     return;
   }
-  const unmatched = ch.words.find((w) => !ch.matchedIds.has(w.word));
-  if (unmatched) {
+  const current = ch.words[ch.currentIndex];
+  if (current) {
     state.gold -= 10;
     updateHUD();
-    showFeedback(`💡 Hint for "${unmatched.word}": ${unmatched.hint}`, "info");
+    showFeedback(`💡 Hint for "${current.word}": ${current.hint}`, "info");
   }
 });
 
