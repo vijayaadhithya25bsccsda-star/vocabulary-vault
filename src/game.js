@@ -96,6 +96,7 @@ const modalStart = document.getElementById("modal-start");
 const modalChallenge = document.getElementById("modal-challenge");
 const modalCodex = document.getElementById("modal-codex");
 const modalVictory = document.getElementById("modal-level-complete");
+const modalGameOver = document.getElementById("modal-game-over");
 const modalHelp = document.getElementById("modal-help");
 
 // Initialize Wing
@@ -246,8 +247,7 @@ function update(dt) {
     hudTimer.textContent = `${Math.max(0, Math.ceil(state.timeLeft))}s`;
     if (state.timeLeft <= 0) {
       sound.playWrong();
-      alert("Time's up! Restarting this Vault Wing.");
-      loadWing(state.wingIndex);
+      showGameOver("You ran out of time!");
       return;
     }
   }
@@ -323,9 +323,9 @@ function update(dt) {
       }
 
       if (state.hearts <= 0) {
-        state.hearts = 3;
-        state.player.x = 9.5 * TILE;
-        state.player.y = 8.5 * TILE;
+        updateHUD();
+        showGameOver("You lost all your lives!");
+        return;
       }
       updateHUD();
     }
@@ -731,11 +731,10 @@ function handleOptionClick(selectedOpt, currentWord, btnEl) {
     );
 
     if (state.hearts <= 0) {
-      state.hearts = 3;
-      ch.currentIndex = 0;
-      document.getElementById("challenge-matched").textContent = "0";
-      showFeedback("Out of hearts! The seal reset — take your time and try again.", "error");
-      renderQuestion();
+      updateHUD();
+      closeChallenge();
+      showGameOver("You lost all your lives!");
+      return;
     }
     updateHUD();
   }
@@ -771,6 +770,30 @@ function collectChest(chest) {
     setTimeout(showWingComplete, 550);
   }
 }
+
+function showGameOver(reason) {
+  state.paused = true;
+  document.getElementById("gameover-reason").textContent = reason;
+  document.getElementById("go-score").textContent = state.score;
+  document.getElementById("go-words").textContent = state.codex.length;
+  modalGameOver.classList.remove("hidden");
+}
+
+document.getElementById("btn-retry-wing").addEventListener("click", () => {
+  modalGameOver.classList.add("hidden");
+  state.hearts = 3;
+  state.paused = false;
+  loadWing(state.wingIndex);
+});
+
+document.getElementById("btn-gameover-menu").addEventListener("click", () => {
+  modalGameOver.classList.add("hidden");
+  state.started = false;
+  state.hearts = 3;
+  state.score = 0;
+  state.gold = 0;
+  modalStart.classList.remove("hidden");
+});
 
 function showWingComplete() {
   state.paused = true;

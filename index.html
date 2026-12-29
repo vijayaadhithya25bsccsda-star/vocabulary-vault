@@ -170,6 +170,23 @@
       </div>
     </div>
 
+    <!-- Game Over Modal -->
+    <div id="modal-game-over" class="modal-overlay hidden">
+      <div class="modal-card victory-card">
+        <div class="vault-emblem">💀🔒</div>
+        <h2>Game Over</h2>
+        <p id="gameover-reason" class="subtitle">You ran out of time!</p>
+        <div class="victory-stats">
+          <div class="v-stat"><span>Score</span><strong id="go-score">0</strong></div>
+          <div class="v-stat"><span>Words Mastered</span><strong id="go-words">0</strong></div>
+        </div>
+        <div class="main-menu-actions">
+          <button id="btn-retry-wing" class="primary-btn">🔄 Retry Wing</button>
+          <button id="btn-gameover-menu" class="ghost-btn">🏠 Main Menu</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Help Modal -->
     <div id="modal-help" class="modal-overlay hidden">
       <div class="modal-card help-card">
