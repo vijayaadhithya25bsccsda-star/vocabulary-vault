@@ -1,0 +1,716 @@
+import { VAULT_WINGS } from "./vocabData.js";
+import { sound } from "./audio.js";
+
+const canvas = document.getElementById("game-canvas");
+const ctx = canvas.getContext("2d");
+
+const TILE = 48;
+const COLS = 20;
+const ROWS = 12;
+const OFFSET_Y = 12; // Center 576px height in 600px canvas
+
+// Tile types: 0 = floor, 1 = wall, 2 = room floor
+const BASE_MAP = [
+  [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+  [1,2,2,2,2,1,1,2,2,2,2,2,1,1,2,2,2,2,2,1],
+  [1,2,2,2,2,1,1,2,2,2,2,2,1,1,2,2,2,2,2,1],
+  [1,2,2,2,2,1,1,2,2,2,2,2,1,1,2,2,2,2,2,1],
+  [1,1,0,1,1,1,1,1,1,0,1,1,1,1,1,1,0,1,1,1],
+  [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+  [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+  [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+  [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+  [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+  [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+  [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+];
+
+const DOOR_POSITIONS = [
+  { col: 2, row: 4 },
+  { col: 9, row: 4 },
+  { col: 16, row: 4 }
+];
+
+const CHEST_POSITIONS = [
+  { col: 2.5, row: 2 },
+  { col: 9, row: 2 },
+  { col: 16, row: 2 }
+];
+
+const TORCH_POSITIONS = [
+  { col: 1, row: 5 },
+  { col: 6, row: 5 },
+  { col: 13, row: 5 },
+  { col: 18, row: 5 }
+];
+
+// Game State
+const state = {
+  started: false,
+  paused: false,
+  wingIndex: 0,
+  hearts: 3,
+  gold: 0,
+  streak: 0,
+  bestStreak: 0,
+  codex: [],
+  doors: [],
+  chests: [],
+  particles: [],
+  keys: {},
+  touchDir: null,
+  player: {
+    x: 9.5 * TILE,
+    y: 8.5 * TILE,
+    w: 28,
+    h: 28,
+    speed: 210,
+    dir: "down",
+    walkTimer: 0
+  },
+  activeChallenge: null,
+  nearbyTarget: null
+};
+
+// DOM Elements
+const hudHearts = document.getElementById("hud-hearts");
+const hudGold = document.getElementById("hud-gold");
+const hudRooms = document.getElementById("hud-rooms");
+const hudStreak = document.getElementById("hud-streak");
+const levelBadge = document.getElementById("level-badge");
+const codexCount = document.getElementById("codex-count");
+const interactPrompt = document.getElementById("interact-prompt");
+const interactAction = document.getElementById("interact-action");
+
+const modalStart = document.getElementById("modal-start");
+const modalChallenge = document.getElementById("modal-challenge");
+const modalCodex = document.getElementById("modal-codex");
+const modalVictory = document.getElementById("modal-level-complete");
+const modalHelp = document.getElementById("modal-help");
+
+// Initialize Wing
+function loadWing(index) {
+  state.wingIndex = index;
+  const wing = VAULT_WINGS[index];
+  levelBadge.textContent = wing.name;
+
+  state.doors = wing.rooms.map((room, i) => ({
+    id: room.id,
+    roomIndex: i,
+    roomName: room.name,
+    col: DOOR_POSITIONS[i].col,
+    row: DOOR_POSITIONS[i].row,
+    unlocked: false,
+    words: room.words
+  }));
+
+  state.chests = wing.rooms.map((room, i) => ({
+    id: `chest-${room.id}`,
+    roomIndex: i,
+    col: CHEST_POSITIONS[i].col,
+    row: CHEST_POSITIONS[i].row,
+    collected: false,
+    words: room.words
+  }));
+
+  state.player.x = 9.5 * TILE;
+  state.player.y = 8.5 * TILE;
+  state.particles = [];
+  updateHUD();
+}
+
+function updateHUD() {
+  hudHearts.textContent = state.hearts;
+  hudGold.textContent = state.gold;
+  const unlockedCount = state.chests.filter((c) => c.collected).length;
+  hudRooms.textContent = `${unlockedCount} / ${state.chests.length}`;
+  hudStreak.textContent = state.streak;
+  codexCount.textContent = state.codex.length;
+}
+
+// Spawn celebratory particles
+function spawnParticles(x, y, color, count = 18) {
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 40 + Math.random() * 110;
+    state.particles.push({
+      x,
+      y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      life: 0.5 + Math.random() * 0.5,
+      maxLife: 1,
+      color,
+      size: 3 + Math.random() * 4
+    });
+  }
+}
+
+// Collision check
+function isSolid(px, py, pw, ph) {
+  const corners = [
+    { x: px, y: py },
+    { x: px + pw, y: py },
+    { x: px, y: py + ph },
+    { x: px + pw, y: py + ph }
+  ];
+
+  for (const c of corners) {
+    const col = Math.floor(c.x / TILE);
+    const row = Math.floor((c.y - OFFSET_Y) / TILE);
+    if (row < 0 || row >= ROWS || col < 0 || col >= COLS) return true;
+    if (BASE_MAP[row][col] === 1) return true;
+
+    // Locked doors act as solid barriers
+    for (const door of state.doors) {
+      if (!door.unlocked && door.col === col && door.row === row) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function update(dt) {
+  if (!state.started || state.paused) return;
+
+  // Player movement
+  let dx = 0;
+  let dy = 0;
+  if (state.keys["ArrowUp"] || state.keys["KeyW"] || state.touchDir === "up") dy -= 1;
+  if (state.keys["ArrowDown"] || state.keys["KeyS"] || state.touchDir === "down") dy += 1;
+  if (state.keys["ArrowLeft"] || state.keys["KeyA"] || state.touchDir === "left") dx -= 1;
+  if (state.keys["ArrowRight"] || state.keys["KeyD"] || state.touchDir === "right") dx += 1;
+
+  if (dx !== 0 || dy !== 0) {
+    const len = Math.hypot(dx, dy);
+    dx /= len;
+    dy /= len;
+
+    if (Math.abs(dx) > Math.abs(dy)) {
+      state.player.dir = dx > 0 ? "right" : "left";
+    } else {
+      state.player.dir = dy > 0 ? "down" : "up";
+    }
+
+    const nextX = state.player.x + dx * state.player.speed * dt;
+    const nextY = state.player.y + dy * state.player.speed * dt;
+
+    if (!isSolid(nextX, state.player.y, state.player.w, state.player.h)) {
+      state.player.x = nextX;
+    }
+    if (!isSolid(state.player.x, nextY, state.player.w, state.player.h)) {
+      state.player.y = nextY;
+    }
+
+    state.player.walkTimer += dt * 10;
+  } else {
+    state.player.walkTimer = 0;
+  }
+
+  // Update particles
+  for (let i = state.particles.length - 1; i >= 0; i--) {
+    const p = state.particles[i];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.life -= dt;
+    if (p.life <= 0) state.particles.splice(i, 1);
+  }
+
+  // Check proximity to doors and chests
+  const pcx = state.player.x + state.player.w / 2;
+  const pcy = state.player.y + state.player.h / 2;
+  state.nearbyTarget = null;
+
+  for (const door of state.doors) {
+    if (door.unlocked) continue;
+    const dcx = (door.col + 0.5) * TILE;
+    const dcy = OFFSET_Y + (door.row + 0.5) * TILE;
+    if (Math.hypot(pcx - dcx, pcy - dcy) < TILE * 1.35) {
+      state.nearbyTarget = { type: "door", target: door };
+      break;
+    }
+  }
+
+  if (!state.nearbyTarget) {
+    for (const chest of state.chests) {
+      if (chest.collected) continue;
+      const ccx = (chest.col + 0.5) * TILE;
+      const ccy = OFFSET_Y + (chest.row + 0.5) * TILE;
+      if (Math.hypot(pcx - ccx, pcy - ccy) < TILE * 1.15) {
+        state.nearbyTarget = { type: "chest", target: chest };
+        break;
+      }
+    }
+  }
+
+  if (state.nearbyTarget) {
+    interactPrompt.classList.remove("hidden");
+    interactAction.textContent =
+      state.nearbyTarget.type === "door"
+        ? `Unlock ${state.nearbyTarget.target.roomName}`
+        : "Open Treasure Chest";
+  } else {
+    interactPrompt.classList.add("hidden");
+  }
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const wing = VAULT_WINGS[state.wingIndex];
+  const time = performance.now() / 1000;
+
+  // Draw tiles
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const x = c * TILE;
+      const y = OFFSET_Y + r * TILE;
+      const tile = BASE_MAP[r][c];
+
+      if (tile === 1) {
+        ctx.fillStyle = "#1a2236";
+        ctx.fillRect(x, y, TILE, TILE);
+        ctx.strokeStyle = "#25304d";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x + 1, y + 1, TILE - 2, TILE - 2);
+      } else if (tile === 2) {
+        ctx.fillStyle = "#141d30";
+        ctx.fillRect(x, y, TILE, TILE);
+        ctx.fillStyle = "rgba(245, 197, 66, 0.04)";
+        ctx.fillRect(x + 2, y + 2, TILE - 4, TILE - 4);
+      } else {
+        ctx.fillStyle = "#0e1422";
+        ctx.fillRect(x, y, TILE, TILE);
+        ctx.strokeStyle = "rgba(255,255,255,0.02)";
+        ctx.strokeRect(x, y, TILE, TILE);
+      }
+    }
+  }
+
+  // Draw torches
+  for (const t of TORCH_POSITIONS) {
+    const tx = (t.col + 0.5) * TILE;
+    const ty = OFFSET_Y + (t.row + 0.25) * TILE;
+    const flicker = 26 + Math.sin(time * 8 + t.col) * 4;
+
+    const grad = ctx.createRadialGradient(tx, ty, 2, tx, ty, flicker * 1.6);
+    grad.addColorStop(0, "rgba(251, 191, 36, 0.35)");
+    grad.addColorStop(1, "rgba(251, 191, 36, 0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(tx, ty, flicker * 1.6, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#f59e0b";
+    ctx.beginPath();
+    ctx.arc(tx, ty, 5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Draw Vault Doors
+  for (const door of state.doors) {
+    const dx = door.col * TILE;
+    const dy = OFFSET_Y + door.row * TILE;
+
+    if (!door.unlocked) {
+      ctx.fillStyle = "#2b1d14";
+      ctx.fillRect(dx + 2, dy + 2, TILE - 4, TILE - 4);
+      ctx.strokeStyle = wing.themeColor;
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(dx + 4, dy + 4, TILE - 8, TILE - 8);
+
+      // Glowing rune lock
+      const pulse = 0.6 + Math.sin(time * 4 + door.roomIndex) * 0.3;
+      ctx.fillStyle = `rgba(245, 197, 66, ${pulse})`;
+      ctx.beginPath();
+      ctx.arc(dx + TILE / 2, dy + TILE / 2, 8, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "bold 11px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(door.roomName, dx + TILE / 2, dy - 6);
+    } else {
+      ctx.fillStyle = "rgba(52, 211, 153, 0.15)";
+      ctx.fillRect(dx + 4, dy + 4, TILE - 8, TILE - 8);
+    }
+  }
+
+  // Draw Treasure Chests
+  for (const chest of state.chests) {
+    const cx = chest.col * TILE + 8;
+    const cy = OFFSET_Y + chest.row * TILE + 10;
+
+    if (!chest.collected) {
+      ctx.fillStyle = "#92400e";
+      ctx.fillRect(cx, cy, 32, 24);
+      ctx.strokeStyle = "#f5c542";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(cx, cy, 32, 24);
+      ctx.fillStyle = "#f5c542";
+      ctx.fillRect(cx + 12, cy + 8, 8, 8);
+    } else {
+      ctx.fillStyle = "rgba(245, 197, 66, 0.25)";
+      ctx.fillRect(cx, cy + 8, 32, 16);
+    }
+  }
+
+  // Draw Player
+  const px = state.player.x;
+  const py = state.player.y + Math.sin(state.player.walkTimer) * 2;
+  const pw = state.player.w;
+  const ph = state.player.h;
+
+  // Player lantern glow
+  const pGrad = ctx.createRadialGradient(
+    px + pw / 2,
+    py + ph / 2,
+    4,
+    px + pw / 2,
+    py + ph / 2,
+    54
+  );
+  pGrad.addColorStop(0, "rgba(56, 189, 248, 0.22)");
+  pGrad.addColorStop(1, "rgba(56, 189, 248, 0)");
+  ctx.fillStyle = pGrad;
+  ctx.beginPath();
+  ctx.arc(px + pw / 2, py + ph / 2, 54, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Body / Cloak
+  ctx.fillStyle = "#38bdf8";
+  ctx.beginPath();
+  ctx.roundRect(px, py + 6, pw, ph - 6, 8);
+  ctx.fill();
+
+  // Head
+  ctx.fillStyle = "#fde68a";
+  ctx.beginPath();
+  ctx.arc(px + pw / 2, py + 8, 9, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Particles
+  for (const p of state.particles) {
+    ctx.globalAlpha = Math.max(0, p.life);
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+// Vocabulary Challenge Logic
+function openChallenge(door) {
+  state.paused = true;
+  const words = [...door.words];
+  const meanings = [...door.words].sort(() => Math.random() - 0.5);
+
+  state.activeChallenge = {
+    door,
+    words,
+    meanings,
+    selectedWord: null,
+    matchedIds: new Set()
+  };
+
+  document.getElementById("challenge-room-tag").textContent = door.roomName;
+  document.getElementById("challenge-matched").textContent = "0";
+  document.getElementById("challenge-total").textContent = words.length;
+
+  const feedback = document.getElementById("challenge-feedback");
+  feedback.classList.add("hidden");
+
+  renderChallengeColumns();
+  modalChallenge.classList.remove("hidden");
+}
+
+function renderChallengeColumns() {
+  const ch = state.activeChallenge;
+  const wordsCol = document.getElementById("words-column");
+  const meaningsCol = document.getElementById("meanings-column");
+  wordsCol.innerHTML = "";
+  meaningsCol.innerHTML = "";
+
+  ch.words.forEach((item) => {
+    const btn = document.createElement("button");
+    btn.className = "match-item";
+    if (ch.matchedIds.has(item.word)) {
+      btn.classList.add("matched");
+      btn.disabled = true;
+    } else if (ch.selectedWord === item.word) {
+      btn.classList.add("selected");
+    }
+    btn.innerHTML = `<strong>${item.word}</strong><span class="word-pos">${item.pos}</span>`;
+    btn.addEventListener("click", () => {
+      ch.selectedWord = item.word;
+      renderChallengeColumns();
+    });
+    wordsCol.appendChild(btn);
+  });
+
+  ch.meanings.forEach((item) => {
+    const btn = document.createElement("button");
+    btn.className = "match-item";
+    if (ch.matchedIds.has(item.word)) {
+      btn.classList.add("matched");
+      btn.disabled = true;
+    }
+    btn.textContent = item.meaning;
+    btn.addEventListener("click", () => handleMeaningClick(item, btn));
+    meaningsCol.appendChild(btn);
+  });
+}
+
+function handleMeaningClick(meaningItem, btnEl) {
+  const ch = state.activeChallenge;
+  if (!ch.selectedWord) {
+    showFeedback("Select a vocabulary word on the left first!", "info");
+    return;
+  }
+
+  if (ch.selectedWord === meaningItem.word) {
+    // Correct match!
+    sound.playCorrect();
+    ch.matchedIds.add(meaningItem.word);
+    ch.selectedWord = null;
+    state.streak += 1;
+    if (state.streak > state.bestStreak) state.bestStreak = state.streak;
+    const bonus = 25 + state.streak * 5;
+    state.gold += bonus;
+
+    if (!state.codex.some((w) => w.word === meaningItem.word)) {
+      state.codex.push(meaningItem);
+    }
+
+    document.getElementById("challenge-matched").textContent = ch.matchedIds.size;
+    showFeedback(`Correct! +${bonus} 🪙 — "${meaningItem.example}"`, "success");
+    updateHUD();
+    renderChallengeColumns();
+
+    if (ch.matchedIds.size === ch.words.length) {
+      setTimeout(() => {
+        ch.door.unlocked = true;
+        sound.playUnlock();
+        spawnParticles(
+          (ch.door.col + 0.5) * TILE,
+          OFFSET_Y + (ch.door.row + 0.5) * TILE,
+          "#34d399",
+          28
+        );
+        closeChallenge();
+      }, 650);
+    }
+  } else {
+    // Wrong match
+    sound.playWrong();
+    state.streak = 0;
+    state.hearts -= 1;
+    btnEl.classList.add("wrong");
+    setTimeout(() => btnEl.classList.remove("wrong"), 350);
+
+    const targetWordObj = ch.words.find((w) => w.word === ch.selectedWord);
+    showFeedback(`Not quite! Hint for "${ch.selectedWord}": ${targetWordObj.hint}`, "error");
+
+    if (state.hearts <= 0) {
+      state.hearts = 3;
+      showFeedback("Out of hearts! The seal reset — take your time and try again.", "error");
+      ch.matchedIds.clear();
+      ch.selectedWord = null;
+      document.getElementById("challenge-matched").textContent = "0";
+      renderChallengeColumns();
+    }
+    updateHUD();
+  }
+}
+
+function showFeedback(msg, type = "info") {
+  const el = document.getElementById("challenge-feedback");
+  el.textContent = msg;
+  el.className = `feedback-banner ${type}`;
+  el.classList.remove("hidden");
+}
+
+function closeChallenge() {
+  modalChallenge.classList.add("hidden");
+  state.activeChallenge = null;
+  state.paused = false;
+}
+
+function collectChest(chest) {
+  chest.collected = true;
+  sound.playChest();
+  state.gold += 100;
+  spawnParticles(
+    (chest.col + 0.5) * TILE,
+    OFFSET_Y + (chest.row + 0.5) * TILE,
+    "#f5c542",
+    35
+  );
+  updateHUD();
+
+  const allCollected = state.chests.every((c) => c.collected);
+  if (allCollected) {
+    setTimeout(showWingComplete, 550);
+  }
+}
+
+function showWingComplete() {
+  state.paused = true;
+  const isFinal = state.wingIndex >= VAULT_WINGS.length - 1;
+  document.getElementById("victory-title").textContent = isFinal
+    ? "Grand Master of the Vault!"
+    : `${VAULT_WINGS[state.wingIndex].name} Cleared!`;
+  document.getElementById("victory-desc").textContent = isFinal
+    ? "You have unlocked every treasure room across all wings!"
+    : "You unlocked every treasure room in this wing. Ready for deeper vaults?";
+  document.getElementById("v-gold").textContent = state.gold;
+  document.getElementById("v-words").textContent = state.codex.length;
+  document.getElementById("v-streak").textContent = state.bestStreak;
+  document.getElementById("btn-next-level").textContent = isFinal
+    ? "Play Again"
+    : "Proceed to Next Wing";
+
+  modalVictory.classList.remove("hidden");
+}
+
+function renderCodex() {
+  const list = document.getElementById("codex-list");
+  if (state.codex.length === 0) {
+    list.innerHTML = `<div class="empty-codex">No words unlocked yet. Match words at a Vault Door to fill your Codex!</div>`;
+    return;
+  }
+  list.innerHTML = state.codex
+    .map(
+      (w) => `
+      <div class="codex-entry">
+        <div class="codex-entry-head">
+          <span class="codex-word">${w.word}</span>
+          <span class="word-pos">${w.pos}</span>
+        </div>
+        <div class="codex-meaning">${w.meaning}</div>
+        <div class="codex-example">"${w.example}"</div>
+      </div>`
+    )
+    .join("");
+}
+
+function handleInteract() {
+  if (!state.started || state.paused || !state.nearbyTarget) return;
+  if (state.nearbyTarget.type === "door") {
+    openChallenge(state.nearbyTarget.target);
+  } else if (state.nearbyTarget.type === "chest") {
+    collectChest(state.nearbyTarget.target);
+  }
+}
+
+// Event Listeners
+window.addEventListener("keydown", (e) => {
+  state.keys[e.code] = true;
+  if (e.code === "KeyE" || e.code === "Space") {
+    if (!state.paused && state.started) {
+      e.preventDefault();
+      handleInteract();
+    }
+  }
+  if (e.code === "Tab") {
+    e.preventDefault();
+    if (modalCodex.classList.contains("hidden")) {
+      renderCodex();
+      modalCodex.classList.remove("hidden");
+      state.paused = true;
+    } else {
+      modalCodex.classList.add("hidden");
+      state.paused = false;
+    }
+  }
+});
+
+window.addEventListener("keyup", (e) => {
+  state.keys[e.code] = false;
+});
+
+document.getElementById("btn-start-game").addEventListener("click", () => {
+  sound.init();
+  modalStart.classList.add("hidden");
+  state.started = true;
+  loadWing(0);
+});
+
+document.getElementById("btn-close-challenge").addEventListener("click", closeChallenge);
+
+document.getElementById("btn-hint").addEventListener("click", () => {
+  const ch = state.activeChallenge;
+  if (!ch) return;
+  if (state.gold < 10) {
+    showFeedback("Not enough Gold for a hint!", "error");
+    return;
+  }
+  const unmatched = ch.words.find((w) => !ch.matchedIds.has(w.word));
+  if (unmatched) {
+    state.gold -= 10;
+    updateHUD();
+    showFeedback(`💡 Hint for "${unmatched.word}": ${unmatched.hint}`, "info");
+  }
+});
+
+document.getElementById("btn-codex").addEventListener("click", () => {
+  renderCodex();
+  modalCodex.classList.remove("hidden");
+  state.paused = true;
+});
+
+document.getElementById("btn-close-codex").addEventListener("click", () => {
+  modalCodex.classList.add("hidden");
+  state.paused = false;
+});
+
+document.getElementById("btn-help").addEventListener("click", () => {
+  modalHelp.classList.remove("hidden");
+  state.paused = true;
+});
+
+document.getElementById("btn-close-help").addEventListener("click", () => {
+  modalHelp.classList.add("hidden");
+  state.paused = false;
+});
+
+document.getElementById("btn-mute").addEventListener("click", (e) => {
+  const muted = sound.toggleMute();
+  e.target.textContent = muted ? "🔇" : "🔊";
+});
+
+document.getElementById("btn-next-level").addEventListener("click", () => {
+  modalVictory.classList.add("hidden");
+  state.paused = false;
+  if (state.wingIndex >= VAULT_WINGS.length - 1) {
+    state.gold = 0;
+    state.streak = 0;
+    state.bestStreak = 0;
+    state.hearts = 3;
+    loadWing(0);
+  } else {
+    loadWing(state.wingIndex + 1);
+  }
+});
+
+// Touch controls
+document.querySelectorAll(".dpad-btn[data-dir]").forEach((btn) => {
+  btn.addEventListener("pointerdown", () => (state.touchDir = btn.dataset.dir));
+  btn.addEventListener("pointerup", () => (state.touchDir = null));
+  btn.addEventListener("pointerleave", () => (state.touchDir = null));
+});
+document.getElementById("btn-touch-action").addEventListener("click", handleInteract);
+
+// Main Loop
+let lastTime = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+  update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+
+loadWing(0);
+requestAnimationFrame(loop);

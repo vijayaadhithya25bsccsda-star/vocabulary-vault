@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vocabulary Vault — 2D Educational Word Game</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- Top HUD -->
+    <header id="hud">
+      <div class="hud-left">
+        <div class="brand">
+          <span class="brand-icon">🗝️</span>
+          <span class="brand-title">Vocabulary Vault</span>
+        </div>
+        <div class="level-badge" id="level-badge">Wing 1: Hall of Foundations</div>
+      </div>
+
+      <div class="hud-center">
+        <div class="stat-pill" title="Lives remaining">
+          <span class="stat-icon">❤️</span>
+          <span id="hud-hearts">3</span>
+        </div>
+        <div class="stat-pill" title="Gold collected">
+          <span class="stat-icon">🪙</span>
+          <span id="hud-gold">0</span>
+        </div>
+        <div class="stat-pill" title="Treasure rooms unlocked">
+          <span class="stat-icon">💎</span>
+          <span id="hud-rooms">0 / 3</span>
+        </div>
+        <div class="stat-pill" title="Current streak">
+          <span class="stat-icon">🔥</span>
+          <span id="hud-streak">0</span>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <button id="btn-codex" class="hud-btn" title="Open Vocabulary Codex (Tab)">
+          📖 Codex <span class="badge-count" id="codex-count">0</span>
+        </button>
+        <button id="btn-mute" class="hud-btn" title="Toggle Sound">🔊</button>
+        <button id="btn-help" class="hud-btn" title="How to Play">❓</button>
+      </div>
+    </header>
+
+    <!-- Main 2D Game Canvas -->
+    <main id="game-container">
+      <canvas id="game-canvas" width="960" height="600"></canvas>
+
+      <!-- Floating interaction prompt -->
+      <div id="interact-prompt" class="hidden">
+        Press <kbd>E</kbd> or <kbd>Space</kbd> to <span id="interact-action">Unlock Door</span>
+      </div>
+
+      <!-- Mobile / Touch D-Pad -->
+      <div id="touch-controls" aria-label="Movement controls">
+        <button class="dpad-btn up" data-dir="up">▲</button>
+        <div class="dpad-mid">
+          <button class="dpad-btn left" data-dir="left">◀</button>
+          <button class="dpad-btn action" id="btn-touch-action">🗝️</button>
+          <button class="dpad-btn right" data-dir="right">▶</button>
+        </div>
+        <button class="dpad-btn down" data-dir="down">▼</button>
+      </div>
+    </main>
+
+    <!-- Start / Title Screen Overlay -->
+    <div id="modal-start" class="modal-overlay">
+      <div class="modal-card start-card">
+        <div class="vault-emblem">🗝️💎</div>
+        <h1>Vocabulary Vault</h1>
+        <p class="subtitle">
+          Explore the ancient 2D vault, match English vocabulary words with their true meanings,
+          and unlock sealed treasure rooms!
+        </p>
+        <div class="controls-preview">
+          <div class="control-item"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or <kbd>Arrows</kbd> Move</div>
+          <div class="control-item"><kbd>E</kbd> or <kbd>Space</kbd> Interact / Unlock</div>
+          <div class="control-item"><kbd>Tab</kbd> Vocabulary Codex</div>
+        </div>
+        <button id="btn-start-game" class="primary-btn">Enter the Vault</button>
+      </div>
+    </div>
+
+    <!-- Vocabulary Matching Challenge Modal -->
+    <div id="modal-challenge" class="modal-overlay hidden">
+      <div class="modal-card challenge-card">
+        <div class="modal-header">
+          <div>
+            <span class="room-tag" id="challenge-room-tag">TREASURE ROOM 1</span>
+            <h2 id="challenge-title">Unlock the Vault Seal</h2>
+          </div>
+          <div class="challenge-progress">
+            Matched: <span id="challenge-matched">0</span> / <span id="challenge-total">4</span>
+          </div>
+        </div>
+
+        <p class="challenge-instruction">
+          Select a <strong>Word</strong> on the left, then click its matching <strong>Meaning</strong> on the right.
+        </p>
+
+        <div class="match-grid">
+          <div class="match-column" id="words-column" aria-label="Vocabulary Words"></div>
+          <div class="match-column" id="meanings-column" aria-label="Word Meanings"></div>
+        </div>
+
+        <div id="challenge-feedback" class="feedback-banner hidden"></div>
+
+        <div class="modal-footer">
+          <button id="btn-hint" class="secondary-btn">💡 Hint (-10 🪙)</button>
+          <button id="btn-close-challenge" class="ghost-btn">Step Back</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Vocabulary Codex Modal -->
+    <div id="modal-codex" class="modal-overlay hidden">
+      <div class="modal-card codex-card">
+        <div class="modal-header">
+          <h2>📖 Vocabulary Codex</h2>
+          <button id="btn-close-codex" class="ghost-btn">✕ Close</button>
+        </div>
+        <p class="codex-subtitle">Words you have mastered and unlocked from the Vaults.</p>
+        <div id="codex-list" class="codex-list">
+          <div class="empty-codex">No words unlocked yet. Match words at a Vault Door to fill your Codex!</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Level Complete / Victory Modal -->
+    <div id="modal-level-complete" class="modal-overlay hidden">
+      <div class="modal-card victory-card">
+        <div class="vault-emblem">🏆✨</div>
+        <h2 id="victory-title">Wing Cleared!</h2>
+        <p id="victory-desc">You unlocked every treasure room in this wing.</p>
+        <div class="victory-stats">
+          <div class="v-stat"><span>Gold</span><strong id="v-gold">0</strong></div>
+          <div class="v-stat"><span>Words Mastered</span><strong id="v-words">0</strong></div>
+          <div class="v-stat"><span>Best Streak</span><strong id="v-streak">0</strong></div>
+        </div>
+        <button id="btn-next-level" class="primary-btn">Proceed to Next Wing</button>
+      </div>
+    </div>
+
+    <!-- Help Modal -->
+    <div id="modal-help" class="modal-overlay hidden">
+      <div class="modal-card help-card">
+        <div class="modal-header">
+          <h2>❓ How to Play</h2>
+          <button id="btn-close-help" class="ghost-btn">✕ Close</button>
+        </div>
+        <ul class="help-list">
+          <li><strong>Explore:</strong> Use <kbd>WASD</kbd> or <kbd>Arrow Keys</kbd> to walk through the 2D vault.</li>
+          <li><strong>Unlock Doors:</strong> Approach any glowing sealed door and press <kbd>E</kbd> or <kbd>Space</kbd>.</li>
+          <li><strong>Match Words:</strong> Pair each English word with its correct definition to break the seal.</li>
+          <li><strong>Collect Treasure:</strong> Walk into the unlocked room and touch the treasure chest to claim gold &amp; add words to your Codex!</li>
+          <li><strong>Hearts:</strong> Wrong matches cost 1 ❤️. If you run out of hearts, the room resets—keep learning!</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="src/game.js"></script>
+</body>
+</html>
