@@ -249,9 +249,58 @@ kbd {
   font-weight: bold;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 1024px), (pointer: coarse) {
   #touch-controls {
     display: flex;
+  }
+}
+
+@media (max-width: 900px) {
+  #app {
+    padding: 8px;
+    gap: 8px;
+  }
+  #hud {
+    padding: 8px 12px;
+  }
+  .hud-center {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .stat-pill {
+    padding: 4px 9px;
+    font-size: 0.84rem;
+  }
+}
+
+@media (max-width: 600px) {
+  body {
+    overflow-y: auto;
+    align-items: flex-start;
+  }
+  .brand-title {
+    font-size: 0.98rem;
+  }
+  .level-badge {
+    font-size: 0.74rem;
+    padding: 3px 8px;
+  }
+  .hud-btn {
+    padding: 5px 9px;
+    font-size: 0.8rem;
+  }
+  .modal-card {
+    padding: 16px;
+    max-height: 90vh;
+    overflow-y: auto;
+  }
+  .prompt-word {
+    font-size: 1.35rem;
+  }
+  .dpad-btn {
+    width: 36px;
+    height: 36px;
+    font-size: 0.9rem;
   }
 }
 
