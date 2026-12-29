@@ -730,9 +730,23 @@ window.addEventListener("keyup", (e) => {
 
 document.getElementById("btn-start-game").addEventListener("click", () => {
   sound.init();
+  const selectedWing = parseInt(document.getElementById("level-select").value, 10) || 0;
   modalStart.classList.add("hidden");
   state.started = true;
-  loadWing(0);
+  state.paused = false;
+  loadWing(selectedWing);
+});
+
+document.getElementById("btn-menu-instructions").addEventListener("click", () => {
+  modalHelp.classList.remove("hidden");
+});
+
+document.getElementById("btn-menu-exit").addEventListener("click", () => {
+  if (confirm("Exit Vocabulary Vault?")) {
+    window.close();
+    document.body.innerHTML =
+      '<div style="text-align:center;color:#f1f5f9;font-family:sans-serif;"><h2>Thanks for playing Vocabulary Vault!</h2><p style="color:#94a3b8;margin-top:8px;">You can close this tab or refresh to play again.</p></div>';
+  }
 });
 
 document.getElementById("btn-close-challenge").addEventListener("click", closeChallenge);

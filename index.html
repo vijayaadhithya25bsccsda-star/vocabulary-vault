@@ -67,21 +67,29 @@
       </div>
     </main>
 
-    <!-- Start / Title Screen Overlay -->
+    <!-- Start / Main Menu Overlay -->
     <div id="modal-start" class="modal-overlay">
       <div class="modal-card start-card">
         <div class="vault-emblem">🗝️💎</div>
         <h1>Vocabulary Vault</h1>
         <p class="subtitle">
-          Explore the ancient 2D vault, match English vocabulary words with their true meanings,
-          and unlock sealed treasure rooms!
+          Match English vocabulary words with their true meanings to unlock ancient treasure rooms!
         </p>
-        <div class="controls-preview">
-          <div class="control-item"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or <kbd>Arrows</kbd> Move</div>
-          <div class="control-item"><kbd>E</kbd> or <kbd>Space</kbd> Interact / Unlock</div>
-          <div class="control-item"><kbd>Tab</kbd> Vocabulary Codex</div>
+
+        <div class="level-select-group">
+          <label for="level-select">Select Vault Wing:</label>
+          <select id="level-select" class="menu-select">
+            <option value="0">Wing 1: Hall of Foundations</option>
+            <option value="1">Wing 2: Chamber of Eloquence</option>
+            <option value="2">Wing 3: Sanctum of Mastery</option>
+          </select>
         </div>
-        <button id="btn-start-game" class="primary-btn">Enter the Vault</button>
+
+        <div class="main-menu-actions">
+          <button id="btn-start-game" class="primary-btn">▶ Play</button>
+          <button id="btn-menu-instructions" class="secondary-btn">📖 Instructions</button>
+          <button id="btn-menu-exit" class="ghost-btn">🚪 Exit</button>
+        </div>
       </div>
     </div>
 
