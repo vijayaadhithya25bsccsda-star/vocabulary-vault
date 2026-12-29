@@ -126,7 +126,7 @@ function loadWing(index) {
   state.player.x = 9.5 * TILE;
   state.player.y = 8.5 * TILE;
   state.particles = [];
-  state.timeLeft = index >= 1 ? 90 : 0;
+  state.timeLeft = index >= 1 ? Math.max(45, 90 - (index - 1) * 25) : 0;
 
   // Scatter collectible gold coins in corridors and rooms
   const coinCoords = [
@@ -143,11 +143,31 @@ function loadWing(index) {
     collected: false
   }));
 
-  // Moving obstacles / blockers patrolling continuously across the corridor
+  // Moving obstacles / blockers patrolling continuously (more blockers & faster in higher wings)
   state.movingObstacles = [
-    { x: 3 * TILE, y: OFFSET_Y + 6.5 * TILE, r: 14, vx: 110 + index * 30, minX: 1.5 * TILE, maxX: 18.5 * TILE },
-    { x: 16 * TILE, y: OFFSET_Y + 8.5 * TILE, r: 14, vx: -(125 + index * 30), minX: 1.5 * TILE, maxX: 18.5 * TILE }
+    { x: 3 * TILE, y: OFFSET_Y + 6.5 * TILE, r: 14, vx: 110 + index * 35, minX: 1.5 * TILE, maxX: 18.5 * TILE },
+    { x: 16 * TILE, y: OFFSET_Y + 8.5 * TILE, r: 14, vx: -(125 + index * 35), minX: 1.5 * TILE, maxX: 18.5 * TILE }
   ];
+  if (index >= 1) {
+    state.movingObstacles.push({
+      x: 9.5 * TILE,
+      y: OFFSET_Y + 5.5 * TILE,
+      r: 14,
+      vx: 145 + index * 25,
+      minX: 1.5 * TILE,
+      maxX: 18.5 * TILE
+    });
+  }
+  if (index >= 2) {
+    state.movingObstacles.push({
+      x: 6 * TILE,
+      y: OFFSET_Y + 9.5 * TILE,
+      r: 14,
+      vx: -175,
+      minX: 1.5 * TILE,
+      maxX: 18.5 * TILE
+    });
+  }
 
   updateHUD();
 }
