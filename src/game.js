@@ -571,7 +571,10 @@ function handleOptionClick(selectedOpt, currentWord, btnEl) {
     ch.currentIndex += 1;
     document.getElementById("challenge-matched").textContent = "1";
     document.getElementById("challenge-total").textContent = "1";
-    showFeedback(`Correct! +${bonus} 🪙 — "${currentWord.example}"`, "success");
+    showFeedback(
+      `Correct! +${points} pts — "${currentWord.word}" means: ${currentWord.meaning}. Example: "${currentWord.example}"`,
+      "success"
+    );
     updateHUD();
 
     // Each correct vocabulary match unlocks this treasure room & its chest
@@ -589,7 +592,7 @@ function handleOptionClick(selectedOpt, currentWord, btnEl) {
         collectChest(roomChest);
       }
       closeChallenge();
-    }, 650);
+    }, 1400);
   } else {
     sound.playWrong();
     state.streak = 0;
@@ -597,7 +600,10 @@ function handleOptionClick(selectedOpt, currentWord, btnEl) {
     btnEl.classList.add("wrong");
     setTimeout(() => btnEl.classList.remove("wrong"), 350);
 
-    showFeedback(`Not quite! Hint for "${currentWord.word}": ${currentWord.hint}`, "error");
+    showFeedback(
+      `Not quite! "${currentWord.word}" means: ${currentWord.meaning}. Tip: ${currentWord.hint}`,
+      "error"
+    );
 
     if (state.hearts <= 0) {
       state.hearts = 3;
