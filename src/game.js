@@ -186,6 +186,9 @@ function isSolid(px, py, pw, ph) {
     const row = Math.floor((c.y - OFFSET_Y) / TILE);
     if (row < 0 || row >= ROWS || col < 0 || col >= COLS) return true;
     if (BASE_MAP[row][col] === 1) return true;
+    if (state.wingIndex >= 1 && row === 7 && (col === 4 || col === 9 || col === 14)) {
+      return true;
+    }
 
     // Locked doors act as solid barriers
     for (const door of state.doors) {
@@ -305,8 +308,9 @@ function draw() {
       const x = c * TILE;
       const y = OFFSET_Y + r * TILE;
       const tile = BASE_MAP[r][c];
+      const isPillar = state.wingIndex >= 1 && r === 7 && (c === 4 || c === 9 || c === 14);
 
-      if (tile === 1) {
+      if (tile === 1 || isPillar) {
         // Ancient stone masonry wall
         ctx.fillStyle = "#1c1f2b";
         ctx.fillRect(x, y, TILE, TILE);
