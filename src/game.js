@@ -578,6 +578,10 @@ function handleOptionClick(selectedOpt, currentWord, btnEl) {
           "#34d399",
           28
         );
+        const roomChest = state.chests[ch.door.roomIndex];
+        if (roomChest && !roomChest.collected) {
+          collectChest(roomChest);
+        }
         closeChallenge();
       }, 650);
     } else {
